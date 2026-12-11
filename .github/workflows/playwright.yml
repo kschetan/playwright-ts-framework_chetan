@@ -1,0 +1,80 @@
+name: Playwright Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '30 1 * * *' # nightly full regression
+  workflow_dispatch:
+    inputs:
+      test_env:
+        description: Environment to test (matches config/env/.env.<name>)
+        default: qa
+      grep:
+        description: Optional tag filter, e.g. @smoke
+        default: ''
+
+env:
+  TEST_ENV: ${{ inputs.test_env || 'qa' }}
+  # Pull requests run smoke tests only; everything else runs the full suite (or the manual filter).
+  GREP: ${{ github.event_name == 'pull_request' && '@smoke' || inputs.grep }}
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+
+  api-tests:
+    needs: quality
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npx playwright test --project=api ${GREP:+--grep "$GREP"}
+        env: { CI: true, HOME: /root }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: blob-report-api, path: blob-report, retention-days: 7 }
+
+  ui-tests:
+    needs: quality
+    runs-on: ubuntu-latest
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/2 ${GREP:+--grep "$GREP"}
+        env: { CI: true, HOME: /root }
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: blob-report-ui-${{ matrix.shard }}
+          path: blob-report
+          retention-days: 7
+
+  merge-reports:
+    if: ${{ !cancelled() }}
+    needs: [api-tests, ui-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { path: all-blob-reports, pattern: blob-report-*, merge-multiple: true }
+      - run: npx playwright merge-reports --reporter html ./all-blob-reports
+      - uses: actions/upload-artifact@v4
+        with: { name: playwright-html-report, path: playwright-report, retention-days: 14 }

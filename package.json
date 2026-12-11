@@ -1,0 +1,46 @@
+{
+  "name": "playwright-ts-framework",
+  "version": "1.0.0",
+  "description": "Playwright + TypeScript framework for UI (Sauce Demo) and API (Restful-Booker) automation",
+  "private": true,
+  "scripts": {
+    "test": "playwright test --project=api --project=chromium",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=chromium",
+    "test:cross-browser": "playwright test --project=chromium --project=firefox --project=webkit",
+    "test:smoke": "playwright test --project=api --project=chromium --grep @smoke",
+    "test:headed": "playwright test --project=chromium --headed",
+    "test:debug": "playwright test --project=chromium --debug",
+    "test:ui-mode": "playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "*.ts": [
+      "eslint --fix",
+      "prettier --write"
+    ]
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "@faker-js/faker": "10.6.0",
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.20.8",
+    "allure-playwright": "3.16.0",
+    "dotenv": "18.0.10",
+    "eslint": "10.16.0",
+    "eslint-plugin-playwright": "2.12.2",
+    "husky": "9.1.7",
+    "lint-staged": "17.7.0",
+    "prettier": "3.10.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.75.0",
+    "zod": "4.6.7"
+  }
+}
